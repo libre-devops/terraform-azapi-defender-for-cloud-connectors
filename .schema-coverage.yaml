@@ -1,0 +1,134 @@
+# Provider arguments and blocks this module deliberately does not expose.
+#
+# `just schema-coverage` (and CI) compares every resource in the module with the provider schema and
+# fails on any argument or block the module does not set, any deprecated or removed one it still
+# sets, and a missing timeouts block. A gap left on purpose is listed here with the reason, so the
+# decision is reviewed in the pull request. path is the resource type, then the argument or block,
+# with nested blocks separated by dots. An entry that no longer matches a gap fails the check too.
+#
+# azapi resources are generic: most of what is excluded below is HTTP plumbing (extra headers and
+# query parameters per verb, a cross-resource mutex, write-only bodies) that the Microsoft.Security
+# securityConnectors and devops APIs do not use. Every entry applies to the resource type, so to all
+# of the module's resources of that type unless the reason says otherwise.
+#
+#   azapi_resource          connector (securityConnectors), devops_configuration (devops/default,
+#                           management "create")
+#   azapi_resource_action   devops_configuration (PATCH of devops/default, management "update"),
+#                           azure_devops_inventory (PATCH of azureDevOpsOrgs[/projects[/repos]])
+
+exclusions:
+  # --- azapi_resource: connectors and created DevOps configurations ------------------------------
+  - path: azapi_resource.create_headers
+    reason: >-
+      Extra request headers. The securityConnectors and devops/default PUTs take none.
+  - path: azapi_resource.create_query_parameters
+    reason: >-
+      Extra query parameters. azapi adds api-version from type; the PUTs take nothing else.
+  - path: azapi_resource.read_headers
+    reason: >-
+      Extra request headers. The GETs take none.
+  - path: azapi_resource.read_query_parameters
+    reason: >-
+      Extra query parameters. The GETs take none besides api-version.
+  - path: azapi_resource.update_headers
+    reason: >-
+      Extra request headers. Updates are PUTs of the same body, which take none.
+  - path: azapi_resource.update_query_parameters
+    reason: >-
+      Extra query parameters. Updates take none besides api-version.
+  - path: azapi_resource.delete_headers
+    reason: >-
+      Extra request headers. The DELETEs take none.
+  - path: azapi_resource.delete_query_parameters
+    reason: >-
+      Extra query parameters. The DELETEs take none besides api-version.
+  - path: azapi_resource.identity
+    reason: >-
+      Neither Microsoft.Security/securityConnectors nor securityConnectors/devops has a managed
+      identity in its API (securityConnectors 2021-07-01-preview to 2026-08-01-preview, devops
+      2023-09-01-preview to 2025-11-01-preview). Access to the other cloud is federated through the
+      role ARNs, workload identity providers and OAuth authorisation in the body instead.
+  - path: azapi_resource.locks
+    reason: >-
+      A mutex across azapi resources that write to the same parent. Each connector is its own
+      resource, and each DevOps configuration is the single default child of its own connector.
+  - path: azapi_resource.ignore_body_changes
+    reason: >-
+      The module owns the bodies it sends. A property it leaves out is not sent, so the service's
+      own value for it is not compared and nothing needs ignoring.
+  - path: azapi_resource.ignore_casing
+    reason: >-
+      The service returns the property names the module sends; no casing drift to suppress.
+  - path: azapi_resource.ignore_missing_property
+    reason: >-
+      Left at azapi's default (true). The only property the service omits on read is the OAuth code,
+      which is in the write-only sensitive_body, never in body.
+  - path: azapi_resource.ignore_other_items_in_list
+    reason: >-
+      Left unset. The lists the module sends are owned whole: an offering enabled outside Terraform
+      is a paid plan nobody reviewed, so it must show as drift, not be ignored.
+      list_unique_id_property is set instead, so the service's ordering causes no drift.
+  - path: azapi_resource.replace_triggers_external_values
+    reason: >-
+      Replacement follows the name, location and parent, which azapi already treats as forcing a new
+      resource. Nothing outside the resource should replace a connector: replacing one offboards the
+      account, project or DevOps estate until it is recreated.
+  - path: azapi_resource.replace_triggers_refs
+    reason: >-
+      Same reason as replace_triggers_external_values: no body property should force replacement.
+  - path: azapi_resource.sensitive_body
+    reason: >-
+      Set on devops_configuration, which sends the one-time OAuth code write-only. A connector body
+      holds no secret: AWS and GCP access is by role ARN and workload identity federation.
+  - path: azapi_resource.sensitive_body_version
+    reason: >-
+      Set on devops_configuration with sensitive_body. Not used on the connector, which has no
+      sensitive_body.
+  - path: azapi_resource.location
+    reason: >-
+      Set on the connector. devops/default is a proxy resource (ProxyResource in the devops spec)
+      with no location of its own.
+  - path: azapi_resource.tags
+    reason: >-
+      Set on the connector. devops/default is a proxy resource and the API takes no tags for it.
+
+  # --- azapi_resource_action: PATCHes of portal-authorised configurations and inventory -----------
+  - path: azapi_resource_action.action
+    reason: >-
+      The PATCH targets the resource itself (devops/default or an Azure DevOps organisation, project
+      or repository), not an action path below it.
+  - path: azapi_resource_action.headers
+    reason: >-
+      The devops PATCHes take no extra headers.
+  - path: azapi_resource_action.query_parameters
+    reason: >-
+      The devops PATCHes take nothing besides api-version, which azapi adds from type.
+  - path: azapi_resource_action.ignore_not_found
+    reason: >-
+      Left at false. A 404 means the connector has not been authorised in the portal yet, or the
+      Azure DevOps organisation, project or repository has not been discovered yet (Microsoft says
+      discovery can take up to eight hours). Either is a real error the person applying should see.
+  - path: azapi_resource_action.locks
+    reason: >-
+      Each PATCH targets its own resource. Microsoft documents no ordering between sibling inventory
+      items, and the inventory PATCHes already wait for the configuration through depends_on.
+  - path: azapi_resource_action.response_export_values
+    reason: >-
+      The PATCHes are long-running operations with final-state-via azure-async-operation, so the
+      final response is the operation status, not the resource. The module reads updated
+      configurations back with a data source instead, and azapi already fails the apply when the
+      operation fails.
+  - path: azapi_resource_action.sensitive_body
+    reason: >-
+      The PATCHes change settings only. The OAuth authorisation is the one secret in this API, and
+      update mode exists precisely so it is never sent back.
+  - path: azapi_resource_action.sensitive_body_version
+    reason: >-
+      Only meaningful with sensitive_body, which is not used.
+  - path: azapi_resource_action.sensitive_response_export_values
+    reason: >-
+      Nothing is exported from the PATCH responses (see response_export_values), sensitive or not.
+  - path: azapi_resource_action.when
+    reason: >-
+      Left at azapi's default, apply: the PATCH is sent on create and whenever its body changes. A
+      destroy-time call has nothing to undo, since the API has no way to restore a previous setting.
