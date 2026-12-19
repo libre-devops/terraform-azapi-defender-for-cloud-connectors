@@ -12,7 +12,7 @@
   </a>
 </div>
 
-# Terraform AzAPI Defender for Cloud Connectors
+# Terraform Azure Defender for Cloud Connectors (azapi)
 
 Microsoft Defender for Cloud multicloud and DevOps connectors as code: AWS accounts, GCP projects and
 organisations, Azure DevOps, GitHub and GitLab, with their Defender plans, through the
@@ -25,7 +25,7 @@ organisations, Azure DevOps, GitHub and GitLab, with their Defender plans, throu
 
 ---
 
-## What it manages
+## Overview
 
 There is no `azurerm` resource for security connectors, so everything here is azapi.
 
