@@ -309,6 +309,25 @@ Terraform 1.10 and older refuse to validate any configuration that does, even wi
 connector. azapi 2.14.0 or later, the first release whose embedded schema has the default connector
 api-version. Running the tests needs Terraform 1.11.4 or later.
 
+## Terraform policy
+
+[`policies`](./policies) holds [Terraform policies](https://developer.hashicorp.com/terraform/policy) for
+the resources this module manages. In an HCP Terraform or Terraform Enterprise policy set they check
+every plan, whichever module or resource block a resource comes from.
+
+| Policy | Resource | What it asks for |
+|--------|----------|------------------|
+| `security_connector_has_foundational_cspm` | `azapi_resource` | Add the CspmMonitor offering for the environment, such as CspmMonitorAws, so that the connector gives security recommendations for what it covers. Foundational CSPM is free. |
+| `security_connector_servers_use_defender_scanner` | `azapi_resource` | Set configuration.type to TVM in `vaAutoProvisioning` (type in `vulnerability_assessment_auto_provisioning` in the Libre DevOps module), so that servers are scanned by Defender Vulnerability Management. The built-in Qualys scanner has been retired. |
+| `devops_connector_code_not_in_body` | `azapi_resource` | Move properties.authorization.code from body to `sensitive_body`, so that the OAuth code is not kept in the state. |
+
+They warn and never stop a run, and the module works the same without them. To use them, copy the
+folder at a release tag into the repository behind your policy set, and raise `enforcement_level` on
+the ones that should stop a run. They need Terraform 1.17 or later. `just policy` checks them with
+[`tfpolicy`](https://developer.hashicorp.com/terraform/policy/install), and the
+[Terraform policy standards](https://libredevops.org/docs/documents/terraform-policy-standards) say how
+they are written.
+
 ## Developing
 
 Local work needs **PowerShell 7+** and **[`just`](https://github.com/casey/just)**, because the recipes
